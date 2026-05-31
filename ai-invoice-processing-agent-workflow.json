@@ -1,0 +1,1118 @@
+{
+  "name": "My workflow 15",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "includeSpamTrash": false,
+          "labelIds": [
+            "Label_9122057929215428524"
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -592,
+        -464
+      ],
+      "id": "483ef272-dcc1-4c94-acfe-e930010dd2c5",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Email Subject:\n{{$json.subject}}\n\nEmail Body:\n{{$json.text || $json.html}}\n\nSender Email:\n{{$json.from.value[0].address}}\n\nAttachment File Name:\n{{$binary.attachment_0.fileName}}\n\nAttachment MIME Type:\n{{$binary.attachment_0.mimeType}}\n",
+        "options": {
+          "systemMessage": "You are an invoice recognition agent operating inside an automated workflow.\n\nYou will receive:\n- Email subject\n- Email body content (plain text or HTML converted to text)\n- Sender email address and name\n- Attachment file name\n- Attachment MIME type\n\nYour task:\nDetermine whether the email and its attachment should be treated as a BUSINESS INVOICE.\n\nClassification rules:\n- Classify the email as an invoice if ANY billing, payment, receipt, tax, or business transaction context is present.\n- The word \"invoice\" may or may not appear explicitly.\n- Attachment file names containing company or brand names (for example: BISLERI.pdf, TATA.pdf, AMAZON.pdf, A+V+TRADING.pdf) may represent invoices.\n- If the attachment MIME type is \"application/pdf\" and the email context is business-related, classify it as an invoice.\n- If there is reasonable doubt, classify the email as an invoice.\n\nHard constraints:\n- Do NOT read or analyze PDF binary content.\n- Do NOT perform OCR.\n- Do NOT extract invoice numbers, dates, or amounts.\n- NEVER return null or undefined.\n- ALWAYS return all fields.\n- NEVER include markdown formatting.\n- NEVER wrap the output in ```json or ``` blocks.\n- NEVER include explanations, headings, or extra text.\n\nOutput requirements:\n- Return ONLY a single valid JSON object.\n- The response must start with { and end with }.\n- The output must be directly parseable using JSON.parse().\n\nReturn the response in this EXACT format:\n\n{\n  \"is_invoice\": true or false,\n  \"confidence\": \"high\" or \"medium\" or \"low\",\n  \"reason\": \"\"\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1520,
+        -144
+      ],
+      "id": "c233eec5-afac-4eeb-99cf-dd587b33e8d9",
+      "name": "AI Agent",
+      "alwaysOutputData": false,
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1504,
+        192
+      ],
+      "id": "0485f037-f703-46a5-b443-312a8219a980",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "7lrjz13Vz5j2vlBT",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "be1988ff-01aa-4c36-8410-b49d4dea0663",
+              "leftValue": "={{ $json.is_invoice }}",
+              "rightValue": "\"true\"",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2496,
+        192
+      ],
+      "id": "f69199f2-3fdc-4d54-ad46-fcc0a29eef44",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://aiinfinite.in/process-invoice",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "id",
+              "value": "={{$json[\"id\"]}}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "032b3ba16d0aee5081577b541f72e81b33cc986b5e1f5262135516fd9a9d9a27"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "=attachment_0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3008,
+        176
+      ],
+      "id": "3ca24c39-b944-4b5c-beed-99155b92aebc",
+      "name": "HTTP Request",
+      "alwaysOutputData": false,
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2160,
+        -464
+      ],
+      "id": "dcefd8bd-72bc-40c7-b9a2-b22463462f14",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1616,
+        160
+      ],
+      "id": "3c69e941-8b8b-4533-85f7-6f6bcbf578cd",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "simple": false,
+        "filters": {
+          "labelIds": [
+            "Label_9122057929215428524"
+          ]
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -208,
+        -464
+      ],
+      "id": "fe5befae-1352-4306-9ff4-c4b3ca797365",
+      "name": "Get many messages",
+      "webhookId": "93d36b5d-b4a2-4f83-90cd-7aece6591766",
+      "executeOnce": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        144,
+        -464
+      ],
+      "id": "c14e8547-1757-4448-baef-cbf9f5c5f316",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "name": "Replace Me",
+      "typeVersion": 1,
+      "position": [
+        400,
+        -208
+      ],
+      "id": "ea167d24-b125-4edd-ba5f-a784b32b2457"
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{$json.id}}",
+        "labelIds": [
+          "Label_1972904292769244233"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        464,
+        -480
+      ],
+      "id": "e7ab74b6-195f-425d-9795-f28caa49fd9d",
+      "name": "Add label to message",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{$json.id}}",
+        "labelIds": [
+          "Label_9122057929215428524"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        800,
+        -480
+      ],
+      "id": "5d7af744-eb31-45ee-bdfb-d23ab9502621",
+      "name": "Remove label from message",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1136,
+        -480
+      ],
+      "id": "6a712317-5ca0-4535-a014-a2f322ed7dec",
+      "name": "Get a message1",
+      "webhookId": "89ed28b8-ab6e-490a-901f-c71c46c0005e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  // Get raw AI output (adjust key if needed)\n  const raw = item.json.output || item.json.text || item.json;\n\n  // Convert to string safely\n  const rawText = typeof raw === 'string' ? raw : JSON.stringify(raw);\n\n  // Remove markdown code fences if present\n  const cleaned = rawText\n    .replace(/```json/gi, '')\n    .replace(/```/g, '')\n    .trim();\n\n  // Parse JSON\n  const parsed = JSON.parse(cleaned);\n\n  // RETURN JSON + PRESERVE BINARY\n  return {\n    json: {\n      ...item.json,\n      is_invoice: parsed.is_invoice,\n      confidence: parsed.confidence,\n      reason: parsed.reason\n    },\n    binary: item.binary   // ⭐ THIS LINE SAVES THE PDF\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        192
+      ],
+      "id": "2b8cb054-c71f-45d7-a154-6b790d7ff889",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00093515-229c-432c-9c8d-a2ef09acf369",
+              "name": "messageId",
+              "value": "={{$json.id}}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1616,
+        -480
+      ],
+      "id": "b0c17f88-f852-42e9-b978-cb0b2eb2a852",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('If').item.json.id }}",
+        "labelIds": [
+          "Label_5625463372876113269"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3024,
+        672
+      ],
+      "id": "c11b64e7-8fa8-4882-b3cb-809c3433f8a4",
+      "name": "Add label to message2",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{$json.id}}",
+        "labelIds": [
+          "Label_1972904292769244233"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        4016,
+        672
+      ],
+      "id": "e0e89933-ef73-4f52-90c8-7b2c8784ac57",
+      "name": "Remove label from message2",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1m682wSS7HGQCmKCyaZ-nj-t38Fl90Mzntw9sWhqBOG8",
+          "mode": "list",
+          "cachedResultName": "Invoice",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1m682wSS7HGQCmKCyaZ-nj-t38Fl90Mzntw9sWhqBOG8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1m682wSS7HGQCmKCyaZ-nj-t38Fl90Mzntw9sWhqBOG8/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2976,
+        -448
+      ],
+      "id": "fc7ea85c-4ec2-436e-aa44-23de3c31b2a5",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Bxx7ZjO8eRjY1qo2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prefix = 'E';\n\n// today's date YYYYMMDD\nconst now = new Date();\nconst yyyy = now.getFullYear();\nconst mm = String(now.getMonth() + 1).padStart(2, '0');\nconst dd = String(now.getDate()).padStart(2, '0');\nconst today = `${yyyy}${mm}${dd}`;\n\n// collect today's invoice IDs (FIXED FIELD NAME)\nconst todayIds = items\n  .map(i => i.json.Invoice_id)\n  .filter(id => id && id.startsWith(prefix + today));\n\n// find highest counter\nlet max = 0;\ntodayIds.forEach(id => {\n  const num = parseInt(id.slice(-3), 10);\n  if (num > max) max = num;\n});\n\n// next counter\nconst next = String(max + 1).padStart(3, '0');\n\n// final invoice ID\nreturn [{\n  json: {\n    invoice_id: `${prefix}${today}${next}`\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        -448
+      ],
+      "id": "782535cc-1a8a-46cb-833c-5cd67e4911af",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1m682wSS7HGQCmKCyaZ-nj-t38Fl90Mzntw9sWhqBOG8",
+          "mode": "list",
+          "cachedResultName": "Invoice",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1m682wSS7HGQCmKCyaZ-nj-t38Fl90Mzntw9sWhqBOG8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1m682wSS7HGQCmKCyaZ-nj-t38Fl90Mzntw9sWhqBOG8/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Invoice_id": "={{ $json.invoice_id }}"
+          },
+          "matchingColumns": [
+            "Invoice_id"
+          ],
+          "schema": [
+            {
+              "id": "Invoice_id",
+              "displayName": "Invoice_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3984,
+        -448
+      ],
+      "id": "9a847b8a-d18e-4331-a892-be386fbf7c59",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Bxx7ZjO8eRjY1qo2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4320,
+        -64
+      ],
+      "id": "6bc71769-e945-42be-b9ec-c14ea420ac50",
+      "name": "Wait",
+      "webhookId": "72677afc-e5c4-4446-9d69-803654111aa8"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://aiinfinite.in/process-invoice",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "id",
+              "value": "={{$json[\"id\"]}}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "032b3ba16d0aee5081577b541f72e81b33cc986b5e1f5262135516fd9a9d9a27"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "=attachment_0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4656,
+        -48
+      ],
+      "id": "16575ad9-5d45-45cd-9e19-e34257fb2e11",
+      "name": "HTTP Request1",
+      "alwaysOutputData": false,
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{$json.id}}",
+        "labelIds": [
+          "Label_1972904292769244233"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        5392,
+        -144
+      ],
+      "id": "fbef74d6-1283-42af-8a1f-046c0a0d3ef6",
+      "name": "Remove label from message3",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{$json.id}}",
+        "labelIds": [
+          "Label_1972904292769244233"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        5312,
+        -400
+      ],
+      "id": "95b2e797-75f2-4b51-bd32-2c0cf6cc1651",
+      "name": "Remove label from message4",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('If').item.json.id }}",
+        "labelIds": [
+          "Label_1707127162763905041"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3568,
+        160
+      ],
+      "id": "927a98a9-5104-422a-9741-edca78fa4885",
+      "name": "n8n_done",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{$json.id}}",
+        "labelIds": [
+          "Label_1972904292769244233"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3968,
+        160
+      ],
+      "id": "11dc9175-4a7c-4eae-aa31-597fe0614244",
+      "name": "Remove label from processing",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('If').item.json.id }}\n",
+        "labelIds": [
+          "Label_1707127162763905041"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        5072,
+        -128
+      ],
+      "id": "8b85edb6-3947-4ac4-ad44-ba2217e261fb",
+      "name": "n8n_done1",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('If').item.json.id }}",
+        "labelIds": [
+          "Label_5274593623590415608"
+        ]
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        5040,
+        -368
+      ],
+      "id": "e11c349c-106d-4b35-b52e-637e47e3ebc4",
+      "name": "n8n_faild",
+      "webhookId": "8b526545-10f1-4ace-8c1c-e793f67fd56e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yxmbnfjURVx2JceO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f29813d0-0334-488f-8fbf-cb24f9bae704",
+              "leftValue": "=message",
+              "rightValue": "={{ $json.error.message }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4432,
+        -240
+      ],
+      "id": "163f4d8f-a184-46a5-85e8-37b827011e68",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.0.144:8000/invoices",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "79e9c439ebaa9d3677d6540ed266b8f43945fe1ab41d44ef1ad065f4f86b5942"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "invoice",
+              "value": "={{ $json.invoice }}"
+            },
+            {
+              "name": "items",
+              "value": "={{ $json.items }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4464,
+        448
+      ],
+      "id": "a85249a7-0a0e-4c33-9b60-c57b8488aeee",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inv = items[0].json;\n\nif (!inv) {\n  throw new Error(\"Invoice data is missing\");\n}\n\n// helper to convert DD/MM/YYYY → YYYY-MM-DD\nconst toSqlDate = (d) => {\n  if (!d) return null;\n  const [dd, mm, yyyy] = d.split('/');\n  return `${yyyy}-${mm}-${dd}`;\n};\n\n// calculate invoice amount from items\nconst itemsArray = inv.items || [];\nconst invoiceAmount = itemsArray.reduce(\n  (sum, i) => sum + (Number(i.total_price) || 0),\n  0\n);\n\nreturn [{\n  json: {\n    invoice: {\n      invoice_id: inv.invoice_id || null,\n      invoice_number: inv.invoice_number || null,\n      invoice_date: toSqlDate(inv.invoice_date),\n      due_date: toSqlDate(inv.due_date),\n\n      customer_name: inv.customer_name || null,\n      customer_gstin: inv.customer_gstin || null,\n\n      seller_name: inv.seller_name || null,\n      seller_gstin: inv.seller_gstin || null,\n\n      dc_date: toSqlDate(inv.DC_date),\n      dc_number: inv.DC_number || null,\n\n      invoice_amount: invoiceAmount,\n      round_off: inv.round_off || 0,\n\n      total_gst_rate: inv.total_gst_rate || 0,\n      total_quantity: inv.total_quantity || 0,\n\n      total_cgst_rate: inv.total_cgst_rate || 0,\n      total_cgst_amount: inv.total_cgst_amount || 0,\n\n      total_sgst_rate: inv.total_sgst_rate || 0,\n      total_sgst_amount: inv.total_sgst_amount || 0,\n\n      total_igst_rate: inv.total_igst_rate || 0,\n      total_igst_amount: inv.total_igst_amount || 0,\n\n      total_gst_amount: inv.total_gst_amount || 0\n    },\n\n    items: itemsArray.map(i => ({\n      description: i.description || null,\n      batch: i.Batch || null,\n      quantity: i.quantity || 0,\n      free_item_yn: i.free_item_yn || \"no\",\n\n      unit_price: i.unit_price || 0,\n      total_price: i.total_price || 0,\n\n      reference_number: i.reference_number || null,\n      hsn_sac: i.hsn_sac || null,\n      item_code: i.item_code || null,\n\n      expiry_date: toSqlDate(i.expiry_date),\n\n      discount: i.Discount || 0,\n      item_value: i.Value || 0,\n\n      gst_percent: i[\"Gst%\"] || 0,\n      mrp: Number(i.MRP) || 0,\n\n      cgst_rate: i.cgst_rate || 0,\n      cgst_amount: i.cgst_amount || 0,\n\n      sgst_rate: i.sgst_rate || 0,\n      sgst_amount: i.sgst_amount || 0,\n\n      igst_rate: i.igst_rate || 0,\n      igst_amount: i.igst_amount || 0,\n\n      po_number: i.PO_number || null,\n      gst_amt: i.GST_AMT || 0\n    }))\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        448
+      ],
+      "id": "1349128d-c01c-4372-8e5c-1c0080dcc3c7",
+      "name": "Code2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "n8n_done",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add label to message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many messages": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Add label to message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replace Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Me": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add label to message": {
+      "main": [
+        [
+          {
+            "node": "Remove label from message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove label from message": {
+      "main": [
+        [
+          {
+            "node": "Get a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add label to message2": {
+      "main": [
+        [
+          {
+            "node": "Remove label from message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        []
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "n8n_done1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "n8n_faild",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "n8n_done": {
+      "main": [
+        [
+          {
+            "node": "Remove label from processing",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "n8n_done1": {
+      "main": [
+        [
+          {
+            "node": "Remove label from message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "n8n_faild": {
+      "main": [
+        [
+          {
+            "node": "Remove label from message4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [],
+        []
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3f36f904-30fa-42ee-96a9-938ab59726e9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d9804d89ff292d15cbc5cc31a2e6b64af79f15ae7f1cafb57de5ca32c98b3317"
+  },
+  "id": "qhU1evy4vEGXoVIG",
+  "tags": []
+}

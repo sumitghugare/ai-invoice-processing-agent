@@ -1,0 +1,179 @@
+{
+  "name": "Invoice PDF Email → AI → App API → DB",
+  "nodes": [
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "watch",
+        "labelIds": ["INBOX"],
+        "options": {
+          "onlyUnread": true
+        }
+      },
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [0, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.subject}}",
+              "operation": "contains",
+              "value2": "Invoice"
+            }
+          ],
+          "number": [
+            {
+              "value1": "={{$json.attachments.length}}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "name": "Invoice Filter",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [300, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "subject", "value": "={{$json.subject}}" },
+            { "name": "from_email", "value": "={{$json.from}}" },
+            { "name": "received_date", "value": "={{$json.date}}" }
+          ]
+        },
+        "keepOnlySet": false
+      },
+      "name": "Prepare Email Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [600, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are an invoice analysis assistant. Analyze invoice PDF text and extract structured invoice data. Return ONLY valid JSON."
+          },
+          {
+            "role": "user",
+            "content": "Invoice email subject: {{$json.subject}}"
+          }
+        ],
+        "temperature": 0.2
+      },
+      "name": "AI Agent - Invoice Understanding",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 3,
+      "position": [900, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://your-app.com/api/invoice/upload",
+        "sendBinaryData": true,
+        "binaryPropertyName": "attachments",
+        "options": {
+          "bodyContentType": "multipart-form-data"
+        }
+      },
+      "name": "Send PDF + AI Data to App",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.status}}",
+              "operation": "equals",
+              "value2": "success"
+            }
+          ]
+        }
+      },
+      "name": "Check App Response",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1500, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://client-backend.com/api/invoices/store",
+        "jsonParameters": true,
+        "bodyParametersJson": "={{$json}}"
+      },
+      "name": "Store Invoice in Client DB",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1800, 300]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "modify",
+        "messageId": "={{$node[\"Gmail Trigger\"].json.id}}",
+        "updateFields": {
+          "labels": ["READ"]
+        }
+      },
+      "name": "Mark Email as Read",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [2100, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [[{ "node": "Invoice Filter", "type": "main", "index": 0 }]]
+    },
+    "Invoice Filter": {
+      "main": [[{ "node": "Prepare Email Data", "type": "main", "index": 0 }]]
+    },
+    "Prepare Email Data": {
+      "main": [[{ "node": "AI Agent - Invoice Understanding", "type": "main", "index": 0 }]]
+    },
+    "AI Agent - Invoice Understanding": {
+      "main": [[{ "node": "Send PDF + AI Data to App", "type": "main", "index": 0 }]]
+    },
+    "Send PDF + AI Data to App": {
+      "main": [[{ "node": "Check App Response", "type": "main", "index": 0 }]]
+    },
+    "Check App Response": {
+      "main": [[{ "node": "Store Invoice in Client DB", "type": "main", "index": 0 }]]
+    },
+    "Store Invoice in Client DB": {
+      "main": [[{ "node": "Mark Email as Read", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false
+}
